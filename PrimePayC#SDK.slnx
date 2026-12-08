@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="PrimePay.Console/PrimePay.Console.csproj" />
+  <Project Path="PrimePay.SDK/PrimePay.SDK.csproj" />
+  <Project Path="PrimePay.Tests/PrimePay.Tests.csproj" />
+</Solution>
