@@ -4,17 +4,29 @@ using System.Text;
 namespace PrimePay.Tests
 {
     /// <summary>
-    /// Stands in for the PrimePay API: records every request and answers with a canned response.
+    /// Stands in for the PrimePay API: records every request and answers with canned responses.
     /// </summary>
     public sealed class FakeHttpMessageHandler : HttpMessageHandler
     {
-        private readonly HttpStatusCode _statusCode;
-        private readonly string _responseBody;
+        private readonly Queue<(HttpStatusCode Status, string Body)> _responses = new();
+        private (HttpStatusCode Status, string Body) _last;
 
         public FakeHttpMessageHandler(string responseBody, HttpStatusCode statusCode = HttpStatusCode.OK)
         {
-            _responseBody = responseBody;
-            _statusCode = statusCode;
+            _last = (statusCode, responseBody);
+        }
+
+        /// <summary>
+        /// Answers each request with the next body in order (all 200 OK); the last one repeats after that.
+        /// </summary>
+        public FakeHttpMessageHandler(params string[] responseBodies)
+        {
+            foreach (var body in responseBodies)
+            {
+                _responses.Enqueue((HttpStatusCode.OK, body));
+            }
+
+            _last = (HttpStatusCode.OK, responseBodies[^1]);
         }
 
         public List<RecordedRequest> Requests { get; } = new();
@@ -31,9 +43,10 @@ namespace PrimePay.Tests
                 request.Headers.TryGetValues("Idempotency-Key", out var keys) ? keys.Single() : null,
                 body));
 
-            return new HttpResponseMessage(_statusCode)
+            var (status, responseBody) = _responses.Count > 0 ? _responses.Dequeue() : _last;
+            return new HttpResponseMessage(status)
             {
-                Content = new StringContent(_responseBody, Encoding.UTF8, "application/json")
+                Content = new StringContent(responseBody, Encoding.UTF8, "application/json")
             };
         }
     }

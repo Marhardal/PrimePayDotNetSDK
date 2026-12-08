@@ -13,16 +13,69 @@ namespace PrimePay.Tests
         };
 
         [Fact]
-        public async Task RefundPayment_with_amount_zero_requests_a_full_refund()
+        public async Task RefundPayment_with_amount_zero_refunds_the_refundable_amount()
         {
-            var handler = new FakeHttpMessageHandler("""{ "data": { "reference": "RF-1", "status": "pending" } }""");
+            // PrimePay rejects amount 0 (minimum 0.01), so a full refund looks up what is refundable and sends that.
+            var handler = new FakeHttpMessageHandler(
+                """{ "data": [], "refundable": 150.00 }""",
+                """{ "data": { "reference": "RF-1", "status": "pending" } }""");
             var refunds = new RefundPayments(new HttpClient(handler), Options);
 
             var refund = await refunds.RefundPayment("PAY-1");
 
             Assert.Equal("RF-1", refund.Reference);
+            Assert.Equal(2, handler.Requests.Count);
+            Assert.Equal(HttpMethod.Get, handler.Requests[0].Method);
+            Assert.Equal("https://api.primepay.test/gateway/v1/payments/PAY-1/refunds", handler.Requests[0].Uri.AbsoluteUri);
             using var body = JsonDocument.Parse(handler.LastRequest.Body!);
-            Assert.Equal(0m, body.RootElement.GetProperty("amount").GetDecimal());
+            Assert.Equal(150.00m, body.RootElement.GetProperty("amount").GetDecimal());
+        }
+
+        [Fact]
+        public async Task RefundPayment_with_amount_zero_refunds_only_what_is_left_after_a_partial_refund()
+        {
+            var handler = new FakeHttpMessageHandler(
+                """{ "data": [ { "reference": "RF-1", "status": "succeeded", "amount": 50 } ], "refundable": 100.00 }""",
+                """{ "data": { "reference": "RF-2", "status": "pending" } }""");
+            var refunds = new RefundPayments(new HttpClient(handler), Options);
+
+            await refunds.RefundPayment("PAY-1");
+
+            using var body = JsonDocument.Parse(handler.LastRequest.Body!);
+            Assert.Equal(100.00m, body.RootElement.GetProperty("amount").GetDecimal());
+        }
+
+        [Fact]
+        public async Task RefundPayment_with_amount_zero_fails_when_nothing_is_left_to_refund()
+        {
+            var handler = new FakeHttpMessageHandler("""{ "data": [], "refundable": 0 }""");
+            var refunds = new RefundPayments(new HttpClient(handler), Options);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => refunds.RefundPayment("PAY-1"));
+
+            // Only the lookup was made; no refund request reached PrimePay.
+            Assert.Equal(HttpMethod.Get, Assert.Single(handler.Requests).Method);
+        }
+
+        [Fact]
+        public async Task RefundPayment_with_a_specific_amount_sends_it_without_a_lookup()
+        {
+            var handler = new FakeHttpMessageHandler("""{ "data": { "reference": "RF-1" } }""");
+            var refunds = new RefundPayments(new HttpClient(handler), Options);
+
+            await refunds.RefundPayment("PAY-1", 25.50m);
+
+            var request = Assert.Single(handler.Requests);
+            using var body = JsonDocument.Parse(request.Body!);
+            Assert.Equal(25.50m, body.RootElement.GetProperty("amount").GetDecimal());
+        }
+
+        [Fact]
+        public async Task RefundPayment_rejects_a_negative_amount()
+        {
+            var refunds = new RefundPayments(new HttpClient(new FakeHttpMessageHandler("{}")), Options);
+
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => refunds.RefundPayment("PAY-1", -5m));
         }
 
         [Fact]
@@ -44,8 +97,8 @@ namespace PrimePay.Tests
             var handler = new FakeHttpMessageHandler("""{ "data": { "reference": "RF-1" } }""");
             var refunds = new RefundPayments(new HttpClient(handler), Options);
 
-            await refunds.RefundPayment("PAY-1", idempotencyKey: "order-1042-refund");
-            await refunds.RefundPayment("PAY-1", idempotencyKey: "order-1042-refund");
+            await refunds.RefundPayment("PAY-1", 50m, idempotencyKey: "order-1042-refund");
+            await refunds.RefundPayment("PAY-1", 50m, idempotencyKey: "order-1042-refund");
 
             // A retry with the same key must send the same key, so PrimePay refunds only once.
             Assert.All(handler.Requests, r => Assert.Equal("order-1042-refund", r.IdempotencyKey));
@@ -57,7 +110,7 @@ namespace PrimePay.Tests
             var handler = new FakeHttpMessageHandler("""{ "data": { "reference": "RF-1" } }""");
             var refunds = new RefundPayments(new HttpClient(handler), Options);
 
-            await refunds.RefundPayment("PAY-1");
+            await refunds.RefundPayment("PAY-1", 50m);
 
             Assert.False(string.IsNullOrWhiteSpace(handler.LastRequest.IdempotencyKey));
         }

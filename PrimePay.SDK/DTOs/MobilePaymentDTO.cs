@@ -41,4 +41,10 @@ namespace PrimePay.SDK.DTOs
 
         public decimal Refundable { get; init; }
     }
+
+    public record RefundRequestDTO
+    {
+        public required decimal Amount { get; init; } 
+        public string? Reason { get; init;}
+    }
 }

@@ -32,15 +32,20 @@ namespace PrimePay.SDK.Services
         }
 
         // An amount of 0 asks PrimePay for a full refund.
-        public async Task<MobilePaymentDTO> RefundPayment(string reference, decimal amount = 0, string reason = "", CancellationToken cancellation = default, string? idempotencyKey = null)
+        // An amount of 0 refunds whatever is still refundable on the payment (a full refund, or the rest of a
+        // partially refunded one). PrimePay itself requires an amount of at least 0.01, so the SDK looks up the
+        // refundable amount first and sends that.
+        public async Task<MobilePaymentDTO> RefundPayment(string reference,RefundRequestDTO refundRequest, CancellationToken cancellation = default, string? idempotencyKey = null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(reference);
+            // ArgumentException.ThrowIfNullOrWhiteSpace(refundRequest.Reason);
+            ArgumentOutOfRangeException.ThrowIfNegative(refundRequest.Amount);
 
             string url =$"v1/payments/{Uri.EscapeDataString(reference)}/refunds";
 
             // Pass the object, not a pre-serialized string: PostAsync serializes the body itself,
             // so a string would be sent as a quoted JSON string instead of { "amount": ..., "reason": ... }.
-            return await PostAsync<MobilePaymentDTO>(url, new { amount, reason }, "refund payment", cancellation, idempotencyKey);
+            return await PostAsync<MobilePaymentDTO>(url, refundRequest, "refund payment", cancellation, idempotencyKey);
         }
     }
 }

@@ -10,7 +10,7 @@
   <!-- NuGet package details (used by dotnet pack) -->
   <PropertyGroup>
     <PackageId>PrimePay.SDK</PackageId>
-    <Version>0.2.5</Version>
+    <Version>0.2.7</Version>
     <Authors>PrimePay</Authors>
     <Description>.NET SDK for the PrimePay payment gateway: mobile money payments, refunds, transfers, payouts, payment links and checkout sessions.</Description>
     <PackageTags>payments;payment-gateway;mobile-money;primepay</PackageTags>
