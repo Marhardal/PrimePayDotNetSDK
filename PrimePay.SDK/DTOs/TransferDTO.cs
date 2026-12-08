@@ -1,3 +1,7 @@
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+using PrimePay.SDK.Serialization;
+
 namespace PrimePay.SDK.DTOs
 {
     public record AccountDTO(
@@ -18,14 +22,25 @@ namespace PrimePay.SDK.DTOs
         );
 
     public record TransferDTO(
-        string Amount,
+        decimal Amount,
         string Currency,
         string AccountCode,
+        recipientType RecipientType,
         string? Description
         );
 
+    // PrimePay expects text ("own_account" / "other_account"), not the number .NET sends for an enum by default.
+    [JsonConverter(typeof(SnakeCaseEnumConverter<recipientType>))]
+    public enum recipientType
+    {
+        [Display(Name = "Own Account")]
+        own_Account,
+        [Display(Name = "Other Account")]
+        other_Account,
+    }
+
     public record TransferToWalletDTO(
-        string Amount,
+        decimal Amount,
         string Currency,
         string Phone,
         string? Description

@@ -42,6 +42,13 @@ namespace PrimePay.SDK.Services
         {
             ArgumentNullException.ThrowIfNull(transfer);
 
+            // var dto = new(
+            //     amount = transfer.Amount,
+            //     currency = transfer.Currency,
+            //     accountCode = transfer.AccountCode,
+            //     recipientType = transfer.RecipientType.ToString(),
+            //     description = transfer.Description);
+
             return PostAsync<MobilePaymentDTO>("v1/transfers/merchant-account", transfer, "merchant transfer", cancellation, idempotencyKey);
         }
 

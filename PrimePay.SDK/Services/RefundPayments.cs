@@ -31,15 +31,26 @@ namespace PrimePay.SDK.Services
                 unwrapData: false);
         }
 
-        // An amount of 0 asks PrimePay for a full refund.
         // An amount of 0 refunds whatever is still refundable on the payment (a full refund, or the rest of a
         // partially refunded one). PrimePay itself requires an amount of at least 0.01, so the SDK looks up the
         // refundable amount first and sends that.
-        public async Task<MobilePaymentDTO> RefundPayment(string reference,RefundRequestDTO refundRequest, CancellationToken cancellation = default, string? idempotencyKey = null)
+        public async Task<MobilePaymentDTO> RefundPayment(string reference, RefundRequestDTO refundRequest, CancellationToken cancellation = default, string? idempotencyKey = null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(reference);
-            // ArgumentException.ThrowIfNullOrWhiteSpace(refundRequest.Reason);
+            ArgumentNullException.ThrowIfNull(refundRequest);
             ArgumentOutOfRangeException.ThrowIfNegative(refundRequest.Amount);
+
+            if (refundRequest.Amount == 0)
+            {
+                var refundable = await GetRefundable(reference, cancellation);
+                if (refundable.Refundable <= 0)
+                {
+                    throw new InvalidOperationException($"Payment {reference} has nothing left to refund.");
+                }
+
+                // Copy with the refundable amount; the caller's object is left unchanged.
+                refundRequest = refundRequest with { Amount = refundable.Refundable };
+            }
 
             string url =$"v1/payments/{Uri.EscapeDataString(reference)}/refunds";
 
