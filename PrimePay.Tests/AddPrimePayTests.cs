@@ -45,6 +45,36 @@ namespace PrimePay.Tests
         }
 
         [Fact]
+        public void AddPrimePay_also_accepts_the_PrimePay_section_itself()
+        {
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["PrimePay:BaseUrl"] = "https://api.primepay.test/",
+                    ["PrimePay:SecretKey"] = "sk_test_123"
+                })
+                .Build();
+
+            var services = new ServiceCollection();
+            services.AddPrimePay(configuration.GetSection("PrimePay"));
+
+            using var provider = services.BuildServiceProvider();
+            Assert.NotNull(provider.GetRequiredService<IMobilePayments>());
+        }
+
+        [Fact]
+        public void AddPrimePay_names_the_missing_configuration_key()
+        {
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["PrimePay:SecretKey"] = "sk_test_123" })
+                .Build();
+
+            var ex = Assert.Throws<ArgumentException>(() => new ServiceCollection().AddPrimePay(configuration));
+
+            Assert.Contains("PrimePay:BaseUrl", ex.Message);
+        }
+
+        [Fact]
         public void AddPrimePay_fails_at_startup_when_the_secret_key_is_missing()
         {
             var services = new ServiceCollection();

@@ -11,20 +11,37 @@ namespace Microsoft.Extensions.DependencyInjection
     public static class PrimePayServiceCollectionExtensions
     {
         /// <summary>
-        /// Registers all PrimePay services, reading PrimePay:BaseUrl and PrimePay:SecretKey from configuration.
+        /// Registers all PrimePay services, reading BaseUrl and SecretKey from the "PrimePay" section of configuration.
+        /// Accepts either the whole configuration or the PrimePay section itself.
         /// </summary>
         /// <example>
         /// builder.Services.AddPrimePay(builder.Configuration);
+        /// // or
+        /// builder.Services.AddPrimePay(builder.Configuration.GetSection("PrimePay"));
         /// </example>
         public static IServiceCollection AddPrimePay(this IServiceCollection services, IConfiguration configuration)
         {
             ArgumentNullException.ThrowIfNull(configuration);
 
-            return services.AddPrimePay(options =>
+            // Whole configuration: use its "PrimePay" section. Already the section (or any section holding the
+            // settings directly): use it as it is.
+            var nested = configuration.GetSection("PrimePay");
+            var section = nested.GetChildren().Any() ? nested : configuration;
+            var path = section is IConfigurationSection s ? s.Path + ":" : "PrimePay:";
+
+            try
             {
-                options.BaseUrl = configuration["PrimePay:BaseUrl"] ?? string.Empty;
-                options.SecretKey = configuration["PrimePay:SecretKey"] ?? string.Empty;
-            });
+                return services.AddPrimePay(options =>
+                {
+                    options.BaseUrl = section["BaseUrl"] ?? string.Empty;
+                    options.SecretKey = section["SecretKey"] ?? string.Empty;
+                });
+            }
+            catch (ArgumentException ex)
+            {
+                // Say exactly which configuration key is missing, e.g. "PrimePay:BaseUrl".
+                throw new ArgumentException($"{ex.Message} Set {path}{ex.ParamName} in configuration (appsettings.json, User Secrets or environment variables).", ex.ParamName, ex);
+            }
         }
 
         /// <summary>

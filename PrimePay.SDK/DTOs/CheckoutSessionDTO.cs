@@ -6,22 +6,21 @@ namespace PrimePay.SDK.DTOs
     // The checkout sessions endpoint uses snake_case, so names that differ from camelCase are set explicitly.
     public record CheckoutSessionRequestDTO
     {
-        public decimal Amount { get; init; }
-        // Nullable so a missing value is left out of the request (WhenWritingNull) rather than hiding a null.
-        public string? Currency { get; init; }
-        public string? Reference { get; init; }
-        public string? Description { get; init; }
+        public required decimal Amount { get; init; }
+        public required string Currency { get; init; }
+        public required string Reference { get; init; }
+        public required string Description { get; init; }
 
         [JsonPropertyName("return_url")]
-        public string? ReturnUrl { get; init; }
+        public required string ReturnUrl { get; init; }
 
         [JsonPropertyName("cancel_url")]
-        public string? CancelUrl { get; init; }
+        public required string CancelUrl { get; init; }
 
         public CheckoutCustomerDTO? Customer { get; init; }
 
-        [JsonPropertyName("line_items")]
-        public List<CheckoutLineItemDTO>? LineItems { get; init; }
+        // [JsonPropertyName("line_items")]
+        // public List<CheckoutLineItemDTO>? LineItems { get; init; }
 
         public Dictionary<string, string>? Metadata { get; init; }
     }
